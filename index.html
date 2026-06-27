@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vaultly — Personal Savings Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div class="page-wrapper">
+
+  <!-- ═══════════════════════════════════════
+       HEADER
+  ═══════════════════════════════════════ -->
+  <header class="header">
+    <div class="header-brand">
+      <div class="header-logo">
+        <!-- Vault / wallet icon -->
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M21 7H3a1 1 0 00-1 1v11a1 1 0 001 1h18a1 1 0 001-1V8a1 1 0 00-1-1zm-9 9a3 3 0 110-6 3 3 0 010 6zm9-12H3a1 1 0 000 2h18a1 1 0 000-2z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="header-title">Vaultly</div>
+        <div class="header-subtitle">Personal Savings Tracker</div>
+      </div>
+    </div>
+
+    <button class="btn-toggle" id="toggleBtn" aria-label="Toggle balance visibility">
+      <!-- Eye icon (inner paths swapped by JS on toggle) -->
+      <svg id="toggleIcon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+      <span id="toggleLabel">Hide Balances</span>
+    </button>
+  </header>
+
+  <!-- ═══════════════════════════════════════
+       HERO METRICS GRID
+  ═══════════════════════════════════════ -->
+  <section class="metrics-grid" aria-label="Financial summary">
+
+    <!-- Total Balance -->
+    <div class="metric-card metric-card--balance">
+      <div class="metric-icon">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"/>
+          <path d="M15 9H9M15 12H9M13 15H9"/>
+        </svg>
+      </div>
+      <div class="metric-label">Total Balance</div>
+      <div class="metric-value" id="totalBalance">₱0.00</div>
+      <div class="metric-trend" id="balanceTrend">Net worth across all transactions</div>
+    </div>
+
+    <!-- Total Income -->
+    <div class="metric-card metric-card--income">
+      <div class="metric-icon">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="12" y1="19" x2="12" y2="5"/>
+          <polyline points="5 12 12 5 19 12"/>
+        </svg>
+      </div>
+      <div class="metric-label">Total Income</div>
+      <div class="metric-value" id="totalIncome">₱0.00</div>
+      <div class="metric-trend" id="incomeTrend">0 income transactions</div>
+    </div>
+
+    <!-- Total Expenses -->
+    <div class="metric-card metric-card--expense">
+      <div class="metric-icon">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <polyline points="19 12 12 19 5 12"/>
+        </svg>
+      </div>
+      <div class="metric-label">Total Expenses</div>
+      <div class="metric-value" id="totalExpenses">₱0.00</div>
+      <div class="metric-trend" id="expenseTrend">0 expense transactions</div>
+    </div>
+
+  </section>
+
+  <!-- ═══════════════════════════════════════
+       MAIN SPLIT: FORM + SAVINGS GOAL
+  ═══════════════════════════════════════ -->
+  <div class="main-split">
+
+    <!-- ─── Add Transaction Form ─── -->
+    <div class="glass-card">
+      <div class="card-heading">Add Transaction</div>
+      <form class="form-grid" id="transactionForm" novalidate>
+
+        <!-- Description -->
+        <div class="form-group form-group--full" id="group-desc">
+          <label class="form-label" for="desc">Description</label>
+          <input
+            class="form-control"
+            type="text"
+            id="desc"
+            placeholder="e.g. Monthly salary, Grocery run…"
+            autocomplete="off"
+          />
+          <span class="form-error-msg">Please enter a description.</span>
+        </div>
+
+        <!-- Amount -->
+        <div class="form-group" id="group-amount">
+          <label class="form-label" for="amount">Amount (₱)</label>
+          <input
+            class="form-control"
+            type="number"
+            id="amount"
+            placeholder="0.00"
+            min="0.01"
+            step="0.01"
+          />
+          <span class="form-error-msg">Enter a valid amount.</span>
+        </div>
+
+        <!-- Date -->
+        <div class="form-group" id="group-date">
+          <label class="form-label" for="txDate">Date</label>
+          <input
+            class="form-control"
+            type="date"
+            id="txDate"
+          />
+          <span class="form-error-msg">Please pick a date.</span>
+        </div>
+
+        <!-- Type -->
+        <div class="form-group" id="group-type">
+          <label class="form-label" for="type">Type</label>
+          <div class="form-select-wrap">
+            <select class="form-control" id="type">
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Category (populated dynamically by app.js based on type) -->
+        <div class="form-group" id="group-category">
+          <label class="form-label" for="category">Category</label>
+          <div class="form-select-wrap">
+            <select class="form-control" id="category"></select>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-submit">+ Add Transaction</button>
+
+      </form>
+    </div>
+
+    <!-- ─── Savings Goal Card ─── -->
+    <div class="glass-card goal-card">
+      <div class="card-heading">Savings Goal</div>
+
+      <div class="goal-visual">
+        <!-- Animated circular SVG ring -->
+        <div class="goal-ring-wrap">
+          <svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="goalGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%"   stop-color="#7C3AED"/>
+                <stop offset="100%" stop-color="#A78BFA"/>
+              </linearGradient>
+            </defs>
+            <circle class="goal-ring-bg"   cx="75" cy="75" r="65"/>
+            <circle class="goal-ring-fill" id="goalRingFill" cx="75" cy="75" r="65"/>
+          </svg>
+          <div class="goal-ring-center">
+            <div class="goal-pct" id="goalPct">0%</div>
+            <div class="goal-pct-label">Saved</div>
+          </div>
+        </div>
+
+        <!-- Goal details & editable target -->
+        <div class="goal-info">
+          <div class="goal-info-row">
+            <span class="goal-info-label">Current Balance</span>
+            <span class="goal-info-value" id="goalBalance">₱0.00</span>
+          </div>
+          <div class="goal-info-row">
+            <span class="goal-info-label">Target Amount</span>
+            <div class="goal-target-wrap">
+              <span>₱</span>
+              <input
+                class="goal-target-input"
+                type="number"
+                id="goalTarget"
+                value="50000"
+                min="1"
+                placeholder="50000"
+                aria-label="Savings goal target"
+              />
+            </div>
+          </div>
+
+          <div class="goal-remaining" id="goalRemaining">
+            <div class="goal-remaining-dot"></div>
+            <span class="goal-remaining-text" id="goalRemainingText">
+              ₱50,000.00 remaining to reach your goal
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+        <!-- ─── Expense Breakdown Card ─── -->
+        <div class="glass-card breakdown-card">
+          <div class="card-heading">Expense Breakdown</div>
+          <div id="categoryBreakdownList"></div>
+        </div>
+
+      </div><!-- /.main-split -->
+
+
+
+  <!-- ═══════════════════════════════════════
+       RECENT LEDGER
+  ═══════════════════════════════════════ -->
+  <div class="glass-card ledger-card">
+    <div class="ledger-header">
+      <div class="card-heading" style="margin-bottom:0; flex:1;">Recent Transactions</div>
+      <span class="ledger-count" id="ledgerCount">0 entries</span>
+    </div>
+    <!-- Rows are injected here by renderLedger() in app.js -->
+    <ul class="ledger-list" id="ledgerList" aria-label="Transaction ledger"></ul>
+  </div>
+
+</div><!-- /.page-wrapper -->
+
+<!-- Toast notification (managed by showToast() in app.js) -->
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <div class="toast-dot" id="toastDot"></div>
+  <span id="toastMsg"></span>
+</div>
+
+<!-- Load app logic last so the DOM is fully parsed -->
+<script src="script.js"></script>
+
+</body>
+</html>
