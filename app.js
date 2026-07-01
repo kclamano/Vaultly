@@ -189,7 +189,9 @@ function render() {
   const goalReached = remaining === 0;
 
   document.getElementById('goalPct').textContent     = pct.toFixed(0) + '%';
-  document.getElementById('goalBalance').textContent = formatPHP(balance);
+  const goalBalanceEl = document.getElementById('goalBalance');
+  goalBalanceEl.textContent = formatPHP(balance);
+  goalBalanceEl.classList.toggle('blurred', balancesHidden);
 
   const CIRCUMFERENCE = 2 * Math.PI * 65;
   document.getElementById('goalRingFill').style.strokeDashoffset =
@@ -379,7 +381,7 @@ function renderExpenseBreakdown() {
       <div class="breakdown-summary">
         <div class="breakdown-summary-item">
           <span class="breakdown-summary-label">Total Expenses</span>
-          <span class="breakdown-summary-value">${formatPHP(grandTotal)}</span>
+          <span class="breakdown-summary-value ${balancesHidden ? 'blurred' : ''}">${formatPHP(grandTotal)}</span>
         </div>
         <div class="breakdown-summary-divider"></div>
         <div class="breakdown-summary-item">
@@ -482,7 +484,7 @@ function renderMonthlySummary() {
     <div class="monthly-tile ${t.cls}">
       <span class="monthly-tile-icon" aria-hidden="true">${t.icon}</span>
       <div class="monthly-tile-label">${t.label}</div>
-      <div class="monthly-tile-value">${t.value}</div>
+      <div class="monthly-tile-value ${balancesHidden ? 'blurred' : ''}">${t.value}</div>
     </div>`).join('');
 }
 
