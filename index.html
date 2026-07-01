@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vaultly — Personal Savings Tracker</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
@@ -210,15 +210,7 @@
       </div>
     </div>
 
-        <!-- ─── Expense Breakdown Card ─── -->
-        <div class="glass-card breakdown-card">
-          <div class="card-heading">Expense Breakdown</div>
-          <div id="categoryBreakdownList"></div>
-        </div>
-
-      </div><!-- /.main-split -->
-
-
+  </div><!-- /.main-split -->
 
   <!-- ═══════════════════════════════════════
        RECENT LEDGER
@@ -232,6 +224,17 @@
     <ul class="ledger-list" id="ledgerList" aria-label="Transaction ledger"></ul>
   </div>
 
+  <!-- ═══════════════════════════════════════
+       EXPENSE BREAKDOWN
+  ═══════════════════════════════════════ -->
+  <div class="glass-card breakdown-card">
+    <div class="ledger-header">
+      <div class="card-heading" style="margin-bottom:0; flex:1;">Expense Breakdown</div>
+    </div>
+    <!-- Category rows injected by renderExpenseBreakdown() in app.js -->
+    <ul class="breakdown-list" id="categoryBreakdownList" aria-label="Expense breakdown by category"></ul>
+  </div>
+
 </div><!-- /.page-wrapper -->
 
 <!-- Toast notification (managed by showToast() in app.js) -->
@@ -241,7 +244,7 @@
 </div>
 
 <!-- Load app logic last so the DOM is fully parsed -->
-<script src="script.js"></script>
+<script src="app.js"></script>
 
 </body>
 </html>
