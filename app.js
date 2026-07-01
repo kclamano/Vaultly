@@ -67,6 +67,8 @@ const DEFAULT_TRANSACTIONS = [
 const LS_KEY      = 'vaultly_transactions';
 const LS_GOAL_KEY = 'vaultly_goal';
 let   balancesHidden = false;
+let   activeFilter   = 'all';   // 'all' | 'income' | 'expense'
+let   searchQuery    = '';      // lowercased search string
 
 /** Load transactions from localStorage; fall back to mock data */
 function loadState() {
@@ -135,21 +137,32 @@ function escapeHTML(str) {
   return String(str).replace(/[&<>"']/g, m => map[m]);
 }
 
+/**
+ * Central totals calculator — single source of truth used by render(),
+ * renderMonthlySummary(), and renderExpenseBreakdown().
+ * @param   {object[]} txList  Array of transaction objects to summarise
+ * @returns {{ income, expense, balance, incomeCnt, expenseCnt }}
+ */
+function computeTotals(txList) {
+  let income = 0, expense = 0, incomeCnt = 0, expenseCnt = 0;
+  for (const t of txList) {
+    if (t.type === 'income')  { income  += t.amount; incomeCnt++;  }
+    else                      { expense += t.amount; expenseCnt++; }
+  }
+  return { income, expense, balance: income - expense, incomeCnt, expenseCnt };
+}
+
 // ─── Rendering ───────────────────────────────────────────────────
 
 /**
  * Master render function.
- * Recalculates all metrics, updates the savings goal ring,
- * and re-renders the transaction ledger.
+ * Uses computeTotals() once and fans out to all sub-renderers.
  */
 function render() {
-  const totalIncome  = transactions.filter(t => t.type === 'income' ).reduce((s, t) => s + t.amount, 0);
-  const totalExpense = transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-  const balance      = totalIncome - totalExpense;
-  const incomeCnt    = transactions.filter(t => t.type === 'income' ).length;
-  const expenseCnt   = transactions.filter(t => t.type === 'expense').length;
+  const { income: totalIncome, expense: totalExpense,
+          balance, incomeCnt, expenseCnt } = computeTotals(transactions);
 
-  // — Metric values —
+  // — Hero metric cards —
   const balanceEl = document.getElementById('totalBalance');
   const incomeEl  = document.getElementById('totalIncome');
   const expenseEl = document.getElementById('totalExpenses');
@@ -158,12 +171,10 @@ function render() {
   incomeEl.textContent  = formatPHP(totalIncome);
   expenseEl.textContent = formatPHP(totalExpense);
 
-  // Apply blur if balances are hidden
   [balanceEl, incomeEl, expenseEl].forEach(el =>
     el.classList.toggle('blurred', balancesHidden)
   );
 
-  // — Metric trend labels —
   document.getElementById('balanceTrend').textContent =
     `${transactions.length} total transaction${transactions.length !== 1 ? 's' : ''}`;
   document.getElementById('incomeTrend').textContent  =
@@ -171,21 +182,19 @@ function render() {
   document.getElementById('expenseTrend').textContent =
     `${expenseCnt} expense transaction${expenseCnt !== 1 ? 's' : ''}`;
 
-  // — Savings Goal —
-  const goalTarget = parseFloat(document.getElementById('goalTarget').value) || 50000;
-  const pct        = Math.min(100, Math.max(0, (balance / goalTarget) * 100));
-  const remaining  = Math.max(0, goalTarget - balance);
+  // — Savings Goal ring —
+  const goalTarget  = parseFloat(document.getElementById('goalTarget').value) || 50000;
+  const pct         = Math.min(100, Math.max(0, (balance / goalTarget) * 100));
+  const remaining   = Math.max(0, goalTarget - balance);
+  const goalReached = remaining === 0;
 
   document.getElementById('goalPct').textContent     = pct.toFixed(0) + '%';
   document.getElementById('goalBalance').textContent = formatPHP(balance);
 
-  // SVG ring: circumference = 2π × r = 2π × 65 ≈ 408.41
   const CIRCUMFERENCE = 2 * Math.PI * 65;
-  const offset = CIRCUMFERENCE - (pct / 100) * CIRCUMFERENCE;
-  document.getElementById('goalRingFill').style.strokeDashoffset = offset;
+  document.getElementById('goalRingFill').style.strokeDashoffset =
+    CIRCUMFERENCE - (pct / 100) * CIRCUMFERENCE;
 
-  // Remaining copy + colour shift when goal is reached
-  const goalReached = remaining === 0;
   document.getElementById('goalRemainingText').textContent = goalReached
     ? '🎉 Congratulations — goal reached!'
     : `${formatPHP(remaining)} remaining to reach your goal`;
@@ -196,21 +205,44 @@ function render() {
   document.querySelector('.goal-remaining-dot').style.background = goalReached ? '#10B981' : '';
   document.querySelector('.goal-remaining-text').style.color     = goalReached ? '#34D399' : '';
 
-  // — Ledger —
+  // — Sub-renderers —
+  renderMonthlySummary();
   renderLedger();
-
-  // — Expense Breakdown —
   renderExpenseBreakdown();
 }
 
-/** Render transaction rows sorted newest-first */
+/**
+ * Apply activeFilter + searchQuery to the full transactions array.
+ * Returns a filtered, newest-first sorted array ready for rendering.
+ */
+function getFilteredTransactions() {
+  const q = searchQuery.trim().toLowerCase();
+
+  return [...transactions]
+    .filter(t => {
+      // Type filter
+      if (activeFilter !== 'all' && t.type !== activeFilter) return false;
+      // Search: match description, type, or category label
+      if (q) {
+        const cat       = getCatMeta(t.type, t.category);
+        const catLabel  = cat.label.toLowerCase();
+        const desc      = t.description.toLowerCase();
+        const typeStr   = t.type.toLowerCase();
+        if (!desc.includes(q) && !catLabel.includes(q) && !typeStr.includes(q)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.id - a.id);
+}
+
+/** Render transaction rows, respecting active filter and search query. */
 function renderLedger() {
   const list  = document.getElementById('ledgerList');
   const count = document.getElementById('ledgerCount');
 
-  count.textContent = `${transactions.length} entr${transactions.length !== 1 ? 'ies' : 'y'}`;
-
+  // Case 1 — no transactions at all
   if (transactions.length === 0) {
+    count.textContent = '0 entries';
     list.innerHTML = `
       <div class="ledger-empty">
         <div class="ledger-empty-icon">💸</div>
@@ -220,10 +252,27 @@ function renderLedger() {
     return;
   }
 
-  // Sort: newest first (by timestamp ID)
-  const sorted = [...transactions].sort((a, b) => b.id - a.id);
+  const visible = getFilteredTransactions();
+  count.textContent = `${visible.length} entr${visible.length !== 1 ? 'ies' : 'y'}`;
 
-  list.innerHTML = sorted.map(tx => {
+  // Case 2 — transactions exist but none match filter/search
+  if (visible.length === 0) {
+    const isSearching = searchQuery.trim().length > 0;
+    list.innerHTML = `
+      <div class="ledger-empty">
+        <div class="ledger-empty-icon">${isSearching ? '🔍' : '🗂️'}</div>
+        <div class="ledger-empty-title">${isSearching ? 'No results found' : 'No transactions here'}</div>
+        <div class="ledger-empty-sub">
+          ${isSearching
+            ? `Nothing matched "${escapeHTML(searchQuery.trim())}". Try different keywords.`
+            : 'Try switching to a different filter above.'}
+        </div>
+      </div>`;
+    return;
+  }
+
+  // Case 3 — render rows
+  list.innerHTML = visible.map(tx => {
     const cat      = getCatMeta(tx.type, tx.category);
     const isIncome = tx.type === 'income';
     const sign     = isIncome ? '+' : '−';
@@ -267,59 +316,86 @@ function renderLedger() {
 // ─── Expense Breakdown ───────────────────────────────────────────
 
 /**
- * Group expense transactions by category, then render each as a
- * labelled row with a proportional bar and percentage inside
- * #categoryBreakdownList.
+ * Read the computed text colour of a category chip class from the DOM.
+ * Reuses the design system token — no hex values duplicated here.
+ * @param   {string} catValue  e.g. 'food'
+ * @returns {string}           CSS colour string for bar fill
+ */
+function getBarColor(catValue) {
+  const cls = CAT_CLASS_MAP[catValue];
+  if (!cls) return 'var(--rose)';
+  const tmp = document.createElement('span');
+  tmp.className  = cls;
+  tmp.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;';
+  document.body.appendChild(tmp);
+  const color = getComputedStyle(tmp).color;
+  document.body.removeChild(tmp);
+  return color || 'var(--rose)';
+}
+
+/**
+ * Render the Expense Breakdown card:
+ *  - compact summary (total spend + top category) above the bars (v1.1)
+ *  - category bars sorted by spend descending
+ *  - empty state when no expenses exist
  */
 function renderExpenseBreakdown() {
-  const list = document.getElementById('categoryBreakdownList');
-  if (!list) return; // guard: element must exist in the HTML
+  const list    = document.getElementById('categoryBreakdownList');
+  const summary = document.getElementById('breakdownSummary');
+  if (!list) return;
 
   const expenses = transactions.filter(t => t.type === 'expense');
 
-  // Empty state
+  // ── Empty state ──
   if (expenses.length === 0) {
+    if (summary) summary.innerHTML = '';
     list.innerHTML = `
       <div class="breakdown-empty">
         <div class="breakdown-empty-icon">📊</div>
         <div class="breakdown-empty-title">No expense data yet</div>
-        <div class="breakdown-empty-sub">Add an expense transaction to see your breakdown.</div>
+        <div class="breakdown-empty-sub">Add an expense transaction to see your category breakdown.</div>
       </div>`;
     return;
   }
 
-  // Aggregate: { categoryValue → totalAmount }
+  // ── Aggregate by category ──
   const totals = {};
   expenses.forEach(t => {
     totals[t.category] = (totals[t.category] || 0) + t.amount;
   });
 
   const grandTotal = expenses.reduce((s, t) => s + t.amount, 0);
+  const sorted     = Object.entries(totals).sort((a, b) => b[1] - a[1]);
 
-  // Sort descending by spend amount so the biggest category leads
-  const sorted = Object.entries(totals).sort((a, b) => b[1] - a[1]);
+  // ── Compact summary header (v1.1) ──
+  if (summary) {
+    const topCatValue = sorted[0][0];
+    const topMeta     = getCatMeta('expense', topCatValue);
+    const topLabel    = topMeta.label.split(' ').slice(1).join(' ');
+    const topEmoji    = topMeta.label.split(' ')[0];
+    const topCls      = CAT_CLASS_MAP[topCatValue] || 'cat--other-exp';
 
-  // One colour per category bar — pull the computed text colour from the
-  // existing category chip classes via a throwaway element so we stay DRY.
-  function getBarColor(catValue) {
-    const cls = CAT_CLASS_MAP[catValue];
-    if (!cls) return 'var(--rose)';
-    // Create a temp element, read its computed colour, then discard it
-    const tmp = document.createElement('span');
-    tmp.className = cls;
-    tmp.style.cssText = 'position:absolute;visibility:hidden;';
-    document.body.appendChild(tmp);
-    const color = getComputedStyle(tmp).color;
-    document.body.removeChild(tmp);
-    return color || 'var(--rose)';
+    summary.innerHTML = `
+      <div class="breakdown-summary">
+        <div class="breakdown-summary-item">
+          <span class="breakdown-summary-label">Total Expenses</span>
+          <span class="breakdown-summary-value">${formatPHP(grandTotal)}</span>
+        </div>
+        <div class="breakdown-summary-divider"></div>
+        <div class="breakdown-summary-item">
+          <span class="breakdown-summary-label">Top Category</span>
+          <span class="breakdown-summary-chip ${topCls}">${topEmoji} ${escapeHTML(topLabel)}</span>
+        </div>
+      </div>`;
   }
 
+  // ── Category bar rows ──
   list.innerHTML = sorted.map(([catValue, amount]) => {
-    const meta    = getCatMeta('expense', catValue);
-    const emoji   = meta.label.split(' ')[0];
-    const label   = meta.label.split(' ').slice(1).join(' ');
-    const cls     = CAT_CLASS_MAP[catValue] || 'cat--other-exp';
-    const pct     = grandTotal > 0 ? (amount / grandTotal) * 100 : 0;
+    const meta     = getCatMeta('expense', catValue);
+    const emoji    = meta.label.split(' ')[0];
+    const label    = meta.label.split(' ').slice(1).join(' ');
+    const cls      = CAT_CLASS_MAP[catValue] || 'cat--other-exp';
+    const pct      = grandTotal > 0 ? (amount / grandTotal) * 100 : 0;
     const barColor = getBarColor(catValue);
 
     return `
@@ -344,6 +420,70 @@ function renderExpenseBreakdown() {
         </div>
       </li>`;
   }).join('');
+}
+
+// ─── Monthly Summary ─────────────────────────────────────────────
+
+/**
+ * Render the Monthly Summary card for the current calendar month.
+ * Savings rate = (netSaved / monthlyIncome) × 100, clamped to 0 when
+ * income is zero to avoid division-by-zero.
+ */
+function renderMonthlySummary() {
+  const grid = document.getElementById('monthlySummaryGrid');
+  if (!grid) return;
+
+  const now   = new Date();
+  const year  = now.getFullYear();
+  const month = now.getMonth(); // 0-indexed
+
+  // Filter to current calendar month
+  const monthly = transactions.filter(t => {
+    if (!t.date) return false;
+    const d = new Date(t.date + 'T00:00:00');
+    return d.getFullYear() === year && d.getMonth() === month;
+  });
+
+  const { income, expense, balance: netSaved } = computeTotals(monthly);
+  const savingsRate = income > 0 ? Math.max(0, (netSaved / income) * 100) : 0;
+
+  // Month label e.g. "July 2026"
+  const monthLabel = now.toLocaleDateString('en-PH', { month: 'long', year: 'numeric' });
+  document.getElementById('monthlySummaryHeading').textContent = `Monthly Summary — ${monthLabel}`;
+
+  const tiles = [
+    {
+      label:  'Income This Month',
+      value:  formatPHP(income),
+      cls:    'monthly-tile--income',
+      icon:   '↑',
+    },
+    {
+      label:  'Expenses This Month',
+      value:  formatPHP(expense),
+      cls:    'monthly-tile--expense',
+      icon:   '↓',
+    },
+    {
+      label:  'Net Saved',
+      value:  (netSaved >= 0 ? '+' : '−') + formatPHP(Math.abs(netSaved)),
+      cls:    netSaved >= 0 ? 'monthly-tile--positive' : 'monthly-tile--negative',
+      icon:   netSaved >= 0 ? '✦' : '✧',
+    },
+    {
+      label:  'Savings Rate',
+      value:  savingsRate.toFixed(1) + '%',
+      cls:    savingsRate >= 20 ? 'monthly-tile--positive' : 'monthly-tile--neutral',
+      icon:   '◎',
+    },
+  ];
+
+  grid.innerHTML = tiles.map(t => `
+    <div class="monthly-tile ${t.cls}">
+      <span class="monthly-tile-icon" aria-hidden="true">${t.icon}</span>
+      <div class="monthly-tile-label">${t.label}</div>
+      <div class="monthly-tile-value">${t.value}</div>
+    </div>`).join('');
 }
 
 // ─── Toast ───────────────────────────────────────────────────────
@@ -507,6 +647,34 @@ document.getElementById('transactionForm').addEventListener('submit', handleForm
   document.getElementById(fieldId).addEventListener('input', () => {
     document.getElementById(groupIds[i]).classList.remove('has-error');
   });
+});
+
+// ─── Filter & Search (v1.2) ──────────────────────────────────────
+
+// Filter pill buttons
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeFilter = btn.dataset.filter;
+
+    // Update aria-pressed + active class on all buttons
+    document.querySelectorAll('.filter-btn').forEach(b => {
+      const isActive = b === btn;
+      b.classList.toggle('filter-btn--active', isActive);
+      b.setAttribute('aria-pressed', String(isActive));
+    });
+
+    renderLedger();
+  });
+});
+
+// Search input — debounced to avoid re-rendering on every keystroke
+let searchDebounce = null;
+document.getElementById('txSearch').addEventListener('input', e => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => {
+    searchQuery = e.target.value.toLowerCase();
+    renderLedger();
+  }, 180);
 });
 
 // ─── Initialization ──────────────────────────────────────────────

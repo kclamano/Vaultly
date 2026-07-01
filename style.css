@@ -835,6 +835,26 @@ select.form-control option {
   .header-title { font-size: 1.1rem; }
 }
 
+/* Cramped header fix for very small phones (v1.1) */
+@media (max-width: 480px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding-bottom: 24px;
+  }
+
+  .btn-toggle { align-self: flex-start; }
+}
+
+/* Touch devices — always show delete button so it's tappable (v1.1) */
+@media (hover: none) {
+  .ledger-delete {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 /* ───────────────────────────────────────────────
    13. EXPENSE BREAKDOWN
 ─────────────────────────────────────────────── */
@@ -945,4 +965,242 @@ select.form-control option {
 .breakdown-empty-sub {
   font-size: 0.76rem;
   color: var(--slate-600);
+}
+
+/* Breakdown compact summary header (v1.1) */
+.breakdown-summary {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: var(--navy-900);
+  border: 1px solid var(--navy-700);
+  border-radius: var(--radius-md);
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.breakdown-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 120px;
+}
+
+.breakdown-summary-divider {
+  width: 1px;
+  height: 36px;
+  background: var(--navy-700);
+  flex-shrink: 0;
+  align-self: center;
+}
+
+.breakdown-summary-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--slate-500);
+}
+
+.breakdown-summary-value {
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--rose-lt);
+}
+
+/* Top category chip inside summary */
+.breakdown-summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  align-self: flex-start;
+  margin-top: 2px;
+}
+
+/* ───────────────────────────────────────────────
+   14. FILTER + SEARCH CONTROLS (v1.2)
+─────────────────────────────────────────────── */
+.ledger-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+/* Search field */
+.ledger-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 160px;
+}
+
+.ledger-search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--slate-600);
+  pointer-events: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ledger-search {
+  width: 100%;
+  padding: 9px 12px 9px 32px;
+  background: var(--navy-700);
+  border: 1px solid var(--navy-600);
+  border-radius: var(--radius-sm);
+  color: var(--slate-200);
+  font-size: 0.8rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  /* Remove native search cancel button in WebKit */
+  -webkit-appearance: none;
+}
+
+.ledger-search::placeholder { color: var(--slate-600); }
+
+.ledger-search:focus {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px rgba(124,58,237,0.18);
+}
+
+/* Hide native "×" clear button that Chrome/Safari inject */
+.ledger-search::-webkit-search-cancel-button { display: none; }
+
+/* Filter pill group */
+.ledger-filters {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.filter-btn {
+  padding: 7px 14px;
+  background: var(--navy-700);
+  border: 1px solid var(--navy-600);
+  border-radius: var(--radius-sm);
+  color: var(--slate-400);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+
+.filter-btn:hover {
+  border-color: var(--violet);
+  color: var(--slate-200);
+}
+
+.filter-btn--active {
+  background: rgba(124,58,237,0.18);
+  border-color: var(--violet);
+  color: var(--violet-lt);
+}
+
+@media (max-width: 480px) {
+  .ledger-controls  { flex-direction: column; align-items: stretch; }
+  .ledger-filters   { justify-content: stretch; }
+  .filter-btn       { flex: 1; text-align: center; }
+}
+
+/* ───────────────────────────────────────────────
+   15. MONTHLY SUMMARY CARD (v1.2)
+─────────────────────────────────────────────── */
+.monthly-card {
+  margin-bottom: 20px;
+}
+
+.monthly-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.monthly-tile {
+  background: var(--navy-900);
+  border: 1px solid var(--navy-700);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color var(--transition), transform var(--transition);
+}
+
+.monthly-tile:hover {
+  border-color: var(--navy-600);
+  transform: translateY(-1px);
+}
+
+/* Colour-coded left border accent */
+.monthly-tile::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; bottom: 0;
+  width: 3px;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+}
+
+.monthly-tile--income::before   { background: var(--amber); }
+.monthly-tile--expense::before  { background: var(--rose); }
+.monthly-tile--positive::before { background: var(--emerald); }
+.monthly-tile--negative::before { background: var(--rose); }
+.monthly-tile--neutral::before  { background: var(--violet-lt); }
+
+.monthly-tile-icon {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--slate-500);
+  line-height: 1;
+}
+
+.monthly-tile-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--slate-500);
+}
+
+.monthly-tile-value {
+  font-size: clamp(0.95rem, 2.5vw, 1.2rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--slate-50);
+  word-break: break-word;
+}
+
+.monthly-tile--income   .monthly-tile-value { color: var(--amber-lt); }
+.monthly-tile--expense  .monthly-tile-value { color: var(--rose-lt); }
+.monthly-tile--positive .monthly-tile-value { color: var(--emerald); }
+.monthly-tile--negative .monthly-tile-value { color: var(--rose-lt); }
+
+@media (max-width: 900px) {
+  .monthly-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .monthly-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .monthly-tile { padding: 12px 12px 12px 16px; }
 }

@@ -84,6 +84,16 @@
   </section>
 
   <!-- ═══════════════════════════════════════
+       MONTHLY SUMMARY (v1.2)
+  ═══════════════════════════════════════ -->
+  <div class="glass-card monthly-card">
+    <div class="card-heading" id="monthlySummaryHeading">Monthly Summary</div>
+    <div class="monthly-grid" id="monthlySummaryGrid">
+      <!-- Four stat tiles injected by renderMonthlySummary() in app.js -->
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
        MAIN SPLIT: FORM + SAVINGS GOAL
   ═══════════════════════════════════════ -->
   <div class="main-split">
@@ -220,7 +230,32 @@
       <div class="card-heading" style="margin-bottom:0; flex:1;">Recent Transactions</div>
       <span class="ledger-count" id="ledgerCount">0 entries</span>
     </div>
-    <!-- Rows are injected here by renderLedger() in app.js -->
+
+    <!-- Search + Filter controls (v1.2) -->
+    <div class="ledger-controls">
+      <div class="ledger-search-wrap">
+        <svg class="ledger-search-icon" viewBox="0 0 24 24" aria-hidden="true"
+             fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input
+          class="ledger-search"
+          type="search"
+          id="txSearch"
+          placeholder="Search transactions…"
+          aria-label="Search transactions by description or category"
+          autocomplete="off"
+        />
+      </div>
+      <div class="ledger-filters" role="group" aria-label="Filter transactions by type">
+        <button class="filter-btn filter-btn--active" data-filter="all"     aria-pressed="true">All</button>
+        <button class="filter-btn"                    data-filter="income"  aria-pressed="false">Income</button>
+        <button class="filter-btn"                    data-filter="expense" aria-pressed="false">Expenses</button>
+      </div>
+    </div>
+
+    <!-- Rows injected by renderLedger() in app.js -->
     <ul class="ledger-list" id="ledgerList" aria-label="Transaction ledger"></ul>
   </div>
 
@@ -231,7 +266,9 @@
     <div class="ledger-header">
       <div class="card-heading" style="margin-bottom:0; flex:1;">Expense Breakdown</div>
     </div>
-    <!-- Category rows injected by renderExpenseBreakdown() in app.js -->
+    <!-- Compact summary injected by renderExpenseBreakdown() (v1.1) -->
+    <div id="breakdownSummary"></div>
+    <!-- Category bar rows injected by renderExpenseBreakdown() -->
     <ul class="breakdown-list" id="categoryBreakdownList" aria-label="Expense breakdown by category"></ul>
   </div>
 
